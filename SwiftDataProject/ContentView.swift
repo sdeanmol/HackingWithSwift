@@ -38,11 +38,21 @@ struct ContentView: View {
                 EditUserView(user: user)
             }
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Add User", systemImage: "plus") {
-                        let user = User(name: "", city: "", joinDate: .now)
-                        modelContext.insert(user)
-                        path = [user]
+                ToolbarItem(placement: .topBarLeading) {
+                    Menu("Sort", systemImage: "arrow.up.arrow.down") {
+                        Picker("Sort", selection: $sortOrder) {
+                            Text("Sort by Name")
+                                .tag([
+                                    SortDescriptor(\User.name),
+                                    SortDescriptor(\User.joinDate),
+                                ])
+
+                            Text("Sort by Join Date")
+                                .tag([
+                                    SortDescriptor(\User.joinDate),
+                                    SortDescriptor(\User.name),
+                                ])
+                        }
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
@@ -52,12 +62,56 @@ struct ContentView: View {
                         showingUpcomingOnly.toggle()
                     }
                 }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Add User", systemImage: "plus") {
+                        let user = User(name: "", city: "", joinDate: .now)
+                        modelContext.insert(user)
+                        path = [user]
+                    }
+                }
             }
         }
 
     }
 }
 
+// Below code is a Closure and () will run it immediately.
+// This code is just to support #Preview and is not needed to run the app
+private let previewContainer: ModelContainer = {
+    let config = ModelConfiguration(isStoredInMemoryOnly: true)
+    let container = try! ModelContainer(for: User.self, configurations: config)
+
+    let context = container.mainContext
+    let first = User(
+        name: "Ed Sheeran",
+        city: "London",
+        joinDate: .now.addingTimeInterval(86400 * -10)
+    )
+    let second = User(
+        name: "Rosa Diaz",
+        city: "New York",
+        joinDate: .now.addingTimeInterval(86400 * -5)
+    )
+    let third = User(
+        name: "Roy Kent",
+        city: "London",
+        joinDate: .now.addingTimeInterval(86400 * 5)
+    )
+    let fourth = User(
+        name: "Johnny English",
+        city: "London",
+        joinDate: .now.addingTimeInterval(86400 * 10)
+    )
+
+    context.insert(first)
+    context.insert(second)
+    context.insert(third)
+    context.insert(fourth)
+
+    return container
+}()
+
 #Preview {
-    ContentView().modelContainer(for: User.self, inMemory: true)
+    ContentView()
+        .modelContainer(previewContainer)
 }
