@@ -9,6 +9,7 @@ import SwiftData
 import SwiftUI
 
 struct UsersView: View {
+    @Environment(\.modelContext) private var modelContext
     @Query var users: [User]
 
     init(minimumJoinDate: Date, sortOrder: [SortDescriptor<User>]) {
@@ -21,10 +22,31 @@ struct UsersView: View {
     }
 
     var body: some View {
-        List(users) { user in
-            NavigationLink(value: user) {
-                Text(user.name)
-            }
+        List {
+            ForEach(users) { user in
+                NavigationLink(value: user) {
+                    HStack {
+                        Text(user.name)
+
+                        Spacer()
+
+                        Text(String(user.jobs.count))
+                            .fontWeight(.black)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(.blue)
+                            .foregroundStyle(.white)
+                            .clipShape(.capsule)
+                    }
+                }
+            }.onDelete(perform: deleteUser)
+        }
+    }
+
+    private func deleteUser(at offsets: IndexSet) {
+        for index in offsets {
+            let user = users[index]
+            modelContext.delete(user)
         }
     }
 }

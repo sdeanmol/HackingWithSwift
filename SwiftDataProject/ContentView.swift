@@ -71,7 +71,6 @@ struct ContentView: View {
                 }
             }
         }
-
     }
 }
 
@@ -87,21 +86,37 @@ private let previewContainer: ModelContainer = {
         city: "London",
         joinDate: .now.addingTimeInterval(86400 * -10)
     )
+    first.jobs = [
+        Job(name: "Singer", priority: 4, owner: first),
+        Job(name: "Organize sock drawer", priority: 3, owner: first),
+    ]
     let second = User(
         name: "Rosa Diaz",
         city: "New York",
         joinDate: .now.addingTimeInterval(86400 * -5)
     )
+    second.jobs = [
+        Job(name: "Detective", priority: 5, owner: second),
+        Job(name: "Knife collection curator", priority: 2, owner: second),
+    ]
     let third = User(
         name: "Roy Kent",
         city: "London",
         joinDate: .now.addingTimeInterval(86400 * 5)
     )
+    third.jobs = [
+        Job(name: "Football coach", priority: 4, owner: third),
+        Job(name: "Press interview survivor", priority: 3, owner: third),
+    ]
     let fourth = User(
         name: "Johnny English",
         city: "London",
         joinDate: .now.addingTimeInterval(86400 * 10)
     )
+    fourth.jobs = [
+        Job(name: "Secret agent", priority: 5, owner: fourth),
+        Job(name: "Accidental chaos manager", priority: 1, owner: fourth),
+    ]
 
     context.insert(first)
     context.insert(second)
