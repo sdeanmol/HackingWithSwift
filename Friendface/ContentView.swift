@@ -8,14 +8,95 @@
 import SwiftUI
 
 struct ContentView: View {
-    var body: some View {
-        VStack {
-            Image(systemName: "globe")
-                .imageScale(.large)
-                .foregroundStyle(.tint)
-            Text("Hello, world!")
+    @State private var users: [User] = []
+    @State private var showActiveOnly = false
+    var filteredUsers: [User] {
+        if showActiveOnly {
+            return users.filter { $0.isActive }
+        } else {
+            return users
         }
-        .padding()
+    }
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Toggle("Show active users only", isOn: $showActiveOnly)
+                }
+
+                Section("Users") {
+                    // Use the filtered property here!
+                    ForEach(filteredUsers) { user in
+                        NavigationLink(value: user) {
+                            HStack {
+                                VStack(alignment: .leading) {
+                                    Text(user.name)
+                                        .font(.headline)
+                                    Text(user.isActive ? "Active" : "Offline")
+                                        .font(.caption)
+                                        .foregroundStyle(
+                                            user.isActive ? .green : .secondary
+                                        )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Friendface")
+            .navigationDestination(for: User.self) { user in
+                UserDetailView(user: user)
+            }
+            .navigationDestination(for: Friend.self) { friend in
+                // You could fetch the full User object for this friend here
+                if let user = users.first(where: { $0.id == friend.id }) {
+                    UserDetailView(user: user)
+                } else {
+                    // This only shows if the friend ID doesn't exist in your users array
+                    ContentUnavailableView {
+                        Label("User Not Found", systemImage: "person.slash")
+                    } description: {
+                        Text("Connection details for \(friend.name) are unavailable.")
+                    }
+                }
+            }
+            .task {
+                // Only fetch if we don't have data yet
+                if users.isEmpty {
+                    await loadData()
+                }
+            }
+        }
+    }
+
+    func loadData() async {
+        // 1. Create the URL
+        guard
+            let url = URL(
+                string:
+                    "https://www.hackingwithswift.com/samples/friendface.json"
+            )
+        else {
+            print("Invalid URL")
+            return
+        }
+
+        do {
+            // 2. Fetch the data
+            let (data, _) = try await URLSession.shared.data(from: url)
+
+            // 3. Decode the data
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .iso8601  // Handles "2015-11-10T01:47:18-00:00"
+
+            users = try decoder.decode([User].self, from: data)
+
+            // 4. Update your UI (Example: self.users = users)
+            print("Successfully decoded \(users.count) users.")
+
+        } catch {
+            print("Download failed: \(error.localizedDescription)")
+        }
     }
 }
 
