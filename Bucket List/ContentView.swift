@@ -24,20 +24,26 @@ struct ContentView: View {
             Map(initialPosition: startPosition) {
                 ForEach(locations) { location in
                     Annotation(location.name, coordinate: location.coordinate) {
-                        Image(systemName: "star.circle")
-                            .resizable()
-                            .foregroundStyle(.red)
-                            .frame(width: 24, height: 24)
-                            .background(.white)
-                            .clipShape(.circle)
-                            .onLongPressGesture {
-                                selectedPlace = location
-                            }
+                        Button {
+                            selectedPlace = location
+                        } label: {
+                            Image(systemName: "star.circle")
+                                .resizable()
+                                .foregroundStyle(.red)
+                                .frame(width: 24, height: 24)
+                                .background(.white)
+                                .clipShape(.circle)
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
             }
             .sheet(item: $selectedPlace) { place in
-                Text(place.name)
+                EditView(location: place) { newLocation in
+                    if let index = locations.firstIndex(of: place) {
+                        locations[index] = newLocation
+                    }
+                }
             }
             .onTapGesture { position in
                 if let coordinate = proxy.convert(position, from: .local) {
