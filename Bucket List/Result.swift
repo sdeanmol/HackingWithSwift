@@ -15,30 +15,38 @@ struct Query: Codable {
     let pages: [Int: Page]
 }
 
-struct Page: Codable {
+struct Page: Codable, Equatable, Comparable {
     let pageid, ns: Int
     let title: String
     let index: Int
     let coordinates: [Coordinate]
     let thumbnail: Thumbnail?
-    let terms: Terms
+    let terms: Terms?
+
+    var description: String {
+        terms?.description.first ?? "No description available"
+    }
+    
+    static func <(lhs: Page, rhs: Page) -> Bool {
+        lhs.title < rhs.title
+    }
 }
 
-struct Coordinate: Codable {
+struct Coordinate: Codable, Equatable {
     let lat, lon: Double
     let primary: String
     let globe: Globe
 }
 
-enum Globe: String, Codable {
+enum Globe: String, Codable, Equatable {
     case earth = "earth"
 }
 
-struct Terms: Codable {
+struct Terms: Codable, Equatable {
     let description: [String]
 }
 
-struct Thumbnail: Codable {
+struct Thumbnail: Codable, Equatable {
     let source: String
     let width, height: Int
 }

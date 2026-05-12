@@ -8,116 +8,293 @@
 import SwiftUI
 
 struct EditView: View {
-    var location: Location
-    var onSave: (Location) -> Void
+    
+    @State private var viewModel: ViewModel
 
-    @State private var name: String
-    @State private var description: String
-    @State private var loadingState = LoadingState.loading
-    @State private var pages = [Page]()
     @Environment(\.dismiss) var dismiss
 
-    init(location: Location, onSave: @escaping (Location) -> Void) {
-        self.location = location
-        self.onSave = onSave
+    private var canSave: Bool {
+        !viewModel.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
 
-        _name = State(initialValue: location.name)
-        _description = State(initialValue: location.description)
+    init(location: Location, onSave: @escaping (Location) -> Void) {
+        _viewModel = State(initialValue: ViewModel(location: location, onSave: onSave))
     }
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    TextField("Place name", text: $name)
-                    TextField("Description", text: $description)
+            ScrollView {
+                VStack(spacing: 20) {
+                    placeHeader
+                    detailsSection
+                    nearbySection
                 }
-
-                Section("Nearby…") {
-                    switch loadingState {
-                    case .loaded:
-                        ForEach(pages, id: \.pageid) { page in
-                            HStack(spacing: 0) {
-                                Text(page.title)
-                                    .font(.headline)
-                                Text(": ")
-                                Text("Page description here")
-                                    .italic()
-                            }
-                        }
-                    case .loading:
-                        Text("Loading…")
-                    case .failed:
-                        Text("Please try again later.")
+                .padding(20)
+            }
+            .background(Color(.systemGroupedBackground))
+            .navigationTitle("Place Details")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        dismiss()
                     }
                 }
-            }
-            .navigationTitle("Place details")
-            .toolbar {
-                Button("Save") {
-                    var newLocation = location
-                    newLocation.id = UUID()
-                    newLocation.name = name
-                    newLocation.description = description
 
-                    onSave(newLocation)
-                    dismiss()
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        viewModel.saveLocation()
+                        dismiss()
+                    }
+                    .fontWeight(.semibold)
+                    .disabled(!canSave)
                 }
             }
+            .task {
+                await viewModel.fetchNearbyPlaces()
+            }
         }
     }
 
-    func getURL() -> URLComponents {
-        //        let urlString = "https://en.wikipedia.org/w/api.php?ggscoord=\(location.latitude)%7C\(location.longitude)&action=query&prop=coordinates%7Cpageimages%7Cpageterms&colimit=50&piprop=thumbnail&pithumbsize=500&pilimit=50&wbptterms=description&generator=geosearch&ggsradius=10000&ggslimit=50&format=json"
+    private var placeHeader: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 14) {
+                Image(systemName: "mappin.and.ellipse")
+                    .font(.system(size: 30, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 56, height: 56)
+                    .background(
+                        LinearGradient(
+                            colors: [.red, .orange],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                    .clipShape(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    )
 
-        var components = URLComponents()
-        components.scheme = "https"
-        components.host = "en.wikipedia.org"
-        components.path = "/w/api.php"
-        components.queryItems = [
-            URLQueryItem(
-                name: "ggscoord",
-                value: "\(location.latitude)|\(location.longitude)"
-            ),
-            URLQueryItem(name: "action", value: "query"),
-            URLQueryItem(
-                name: "prop",
-                value: "coordinates|pageimages|pageterms"
-            ),
-            URLQueryItem(name: "colimit", value: "50"),
-            URLQueryItem(name: "piprop", value: "thumbnail"),
-            URLQueryItem(name: "pithumbsize", value: "500"),
-            URLQueryItem(name: "pilimit", value: "50"),
-            URLQueryItem(name: "wbptterms", value: "description"),
-            URLQueryItem(name: "generator", value: "geosearch"),
-            URLQueryItem(name: "ggsradius", value: "10000"),
-            URLQueryItem(name: "ggslimit", value: "50"),
-            URLQueryItem(name: "format", value: "json"),
-        ]
-        
-        return components
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(
+                        viewModel.name.isEmpty
+                            ? "Untitled Place" : viewModel.name
+                    )
+                    .font(.title2.weight(.bold))
+                    .lineLimit(2)
+
+                    Text(
+                        viewModel.description.isEmpty
+                            ? "Add a short note about why this place belongs on your list."
+                            : viewModel.description
+                    )
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(3)
+                }
+            }
+
+            Divider()
+
+            HStack(spacing: 12) {
+                coordinateLabel(title: "Latitude", value: viewModel.location.latitude)
+                coordinateLabel(title: "Longitude", value: viewModel.location.longitude)
+            }
+        }
+        .padding(18)
+        .background(.background)
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .shadow(color: .black.opacity(0.06), radius: 10, y: 4)
     }
 
-    func fetchNearbyPlaces() async {
+    private var detailsSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            sectionHeader(icon: "square.and.pencil", title: "Details")
 
-        guard let url = getURL().url else {
-            print("Bad URL: \(getURL().url?.absoluteString ?? "Unknown URL")")
-            return
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Name")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+
+                TextField("Place name", text: $viewModel.name)
+                    .textInputAutocapitalization(.words)
+                    .padding(12)
+                    .background(Color(.secondarySystemGroupedBackground))
+                    .clipShape(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    )
+            }
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Description")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+
+                TextEditor(text: $viewModel.description)
+                    .frame(minHeight: 110)
+                    .padding(8)
+                    .scrollContentBackground(.hidden)
+                    .background(Color(.secondarySystemGroupedBackground))
+                    .clipShape(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    )
+            }
         }
+        .sectionCardStyle()
+    }
 
-        do {
-            let (data, _) = try await URLSession.shared.data(from: url)
+    private var nearbySection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            sectionHeader(
+                icon: "sparkle.magnifyingglass",
+                title: "Nearby Places"
+            )
 
-            // we got some data back!
-            let items = try JSONDecoder().decode(Result.self, from: data)
-
-            // success – convert the array values to our pages array
-            pages = items.query.pages.values.sorted { $0.title < $1.title }
-            loadingState = .loaded
-        } catch {
-            // if we're still here it means the request failed somehow
-            loadingState = .failed
+            switch viewModel.loadingState {
+            case .loaded:
+                if viewModel.pages.isEmpty {
+                    ContentUnavailableView(
+                        "No Nearby Results",
+                        systemImage: "map",
+                        description: Text(
+                            "Wikipedia did not return nearby places for this coordinate."
+                        )
+                    )
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 18)
+                } else {
+                    LazyVStack(spacing: 12) {
+                        ForEach(viewModel.pages, id: \.pageid) { page in
+                            NearbyPlaceRow(page: page)
+                        }
+                    }
+                }
+            case .loading:
+                loadingView
+            case .failed:
+                ContentUnavailableView(
+                    "Could Not Load Nearby Places",
+                    systemImage: "wifi.exclamationmark",
+                    description: Text(
+                        "Check your connection and try again later."
+                    )
+                )
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 18)
+            }
         }
+        .sectionCardStyle()
+    }
+
+    private var loadingView: some View {
+        HStack(spacing: 12) {
+            ProgressView()
+            Text("Finding Wikipedia places nearby...")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 18)
+    }
+
+    private func coordinateLabel(title: String, value: Double) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+            Text(value.formatted(.number.precision(.fractionLength(4))))
+                .font(.callout.monospacedDigit())
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func sectionHeader(icon: String, title: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: icon)
+                .foregroundStyle(.red)
+            Text(title)
+                .font(.headline)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    
+}
+
+private struct NearbyPlaceRow: View {
+    let page: Page
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            thumbnail
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text(page.title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(2)
+
+                Text(page.description)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(3)
+            }
+
+            Spacer(minLength: 0)
+        }
+        .padding(12)
+        .background(Color(.secondarySystemGroupedBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
+
+    @ViewBuilder
+    private var thumbnail: some View {
+        if let source = page.thumbnail?.source, let url = URL(string: source) {
+            AsyncImage(url: url) { phase in
+                switch phase {
+                case .success(let image):
+                    image
+                        .resizable()
+                        .scaledToFill()
+                case .failure:
+                    placeholder
+                case .empty:
+                    ProgressView()
+                @unknown default:
+                    placeholder
+                }
+            }
+            .frame(width: 54, height: 54)
+            .background(Color(.tertiarySystemGroupedBackground))
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        } else {
+            placeholder
+                .frame(width: 54, height: 54)
+        }
+    }
+
+    private var placeholder: some View {
+        Image(systemName: "building.columns")
+            .font(.title3)
+            .foregroundStyle(.secondary)
+            .frame(width: 54, height: 54)
+            .background(Color(.tertiarySystemGroupedBackground))
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
+}
+
+private struct SectionCardStyle: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .padding(18)
+            .background(.background)
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .shadow(color: .black.opacity(0.05), radius: 8, y: 3)
+    }
+}
+
+extension View {
+    fileprivate func sectionCardStyle() -> some View {
+        modifier(SectionCardStyle())
     }
 }
 
