@@ -10,6 +10,7 @@ import Foundation
 import MapKit
 import Observation
 import SwiftUI
+import LocalAuthentication
 
 extension ContentView {
     @Observable
@@ -17,7 +18,7 @@ extension ContentView {
         private(set) var locations: [Location]
         var selectedPlace: Location?
         let savePath = "SavedPlaces"
-
+        var isUnlocked = false
         init() {
             do {
                 locations = try FileManager.default.load(savePath)
@@ -50,6 +51,25 @@ extension ContentView {
         func save() {
             FileManager.default.save(locations, to: savePath)
         }
+        
+        func authenticate() {
+            let context = LAContext()
+            var error: NSError?
 
+            if context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error) {
+                let reason = "Please authenticate yourself to unlock your places."
+
+                context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: reason) { success, authenticationError in
+
+                    if success {
+                        self.isUnlocked = true
+                    } else {
+                        // error
+                    }
+                }
+            } else {
+                // no biometrics
+            }
+        }
     }
 }
