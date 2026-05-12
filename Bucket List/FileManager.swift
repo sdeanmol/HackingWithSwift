@@ -27,26 +27,15 @@ extension FileManager {
         }
     }
 
-    func load<T: Codable>(_ file: String) -> T {
+    func load<T: Codable>(_ file: String) throws -> T {
         let url = URL.documentsDirectory.appending(path: file)
 
-        // Special handling if the user expects a String back
         if T.self == String.self {
-            if let content = try? String(contentsOf: url, encoding: .utf8) {
-                return content as! T
-            }
+            let content = try String(contentsOf: url, encoding: .utf8)
+            return content as! T
         }
 
-        // Standard Codable/JSON loading
-        guard let data = try? Data(contentsOf: url) else {
-            fatalError("Failed to load \(file)")
-        }
-
-        let decoder = JSONDecoder()
-        do {
-            return try decoder.decode(T.self, from: data)
-        } catch {
-            fatalError("Failed to decode \(file): \(error.localizedDescription)")
-        }
+        let data = try Data(contentsOf: url)
+        return try JSONDecoder().decode(T.self, from: data)
     }
 }
