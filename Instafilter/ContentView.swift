@@ -18,6 +18,9 @@ struct ContentView: View {
     @State private var currentFilter: CIFilter = CIFilter.sepiaTone()
     @State private var showingFilters = false
     @State private var beginImage: CIImage?
+    @State private var filterRadius = 100.0
+    @State private var filterScale = 1.5
+    private var isDisabled: Bool { selectedItem == nil }
     @AppStorage("filterCount") var filterCount = 0
     @Environment(\.requestReview) var requestReview
     
@@ -44,16 +47,39 @@ struct ContentView: View {
                 .onChange(of: selectedItem, loadImage)
 
                 Spacer()
+                
+                VStack {
+                    if currentFilter.inputKeys.contains(kCIInputIntensityKey) {
+                        HStack {
+                            Text("Intensity")
+                            Slider(value: $filterIntensity)
+                                .onChange(of: filterIntensity, applyProcessing)
+                        }
+                    }
 
-                HStack {
-                    Text("Intensity")
-                    Slider(value: $filterIntensity)
-                        .onChange(of: filterIntensity, applyProcessing)
+                    if currentFilter.inputKeys.contains(kCIInputRadiusKey) {
+                        HStack {
+                            Text("Radius")
+                            Slider(value: $filterRadius, in: 0...200)
+                                .onChange(of: filterRadius, applyProcessing)
+                        }
+                    }
+                    
+                    // Add one for Scale too!
+                    if currentFilter.inputKeys.contains(kCIInputScaleKey) {
+                        HStack {
+                            Text("Scale")
+                            Slider(value: $filterScale, in: 0...200)
+                                .onChange(of: filterScale, applyProcessing)
+                        }
+                    }
                 }
+                .disabled(isDisabled)
                 .padding(.vertical)
 
                 HStack {
                     Button("Change Filter", action: changeFilter)
+                        .disabled(isDisabled)
 
                     Spacer()
 
