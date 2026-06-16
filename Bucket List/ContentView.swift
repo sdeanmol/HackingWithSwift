@@ -11,6 +11,11 @@ import SwiftUI
 
 struct ContentView: View {
     @State private var viewModel = ViewModel()
+    @State private var isHybridMode = false
+
+    var mapStyle: MapStyle {
+        isHybridMode ? .hybrid : .standard
+    }
 
     let startPosition = MapCameraPosition.region(
         MKCoordinateRegion(
@@ -18,46 +23,74 @@ struct ContentView: View {
             span: MKCoordinateSpan(latitudeDelta: 10, longitudeDelta: 10)
         )
     )
+
     var body: some View {
-        if viewModel.isUnlocked {
-            MapReader { proxy in
-                Map(initialPosition: startPosition) {
-                    ForEach(viewModel.locations) { location in
-                        Annotation(
-                            location.name,
-                            coordinate: location.coordinate
-                        ) {
-                            Button {
-                                viewModel.selectedPlace = location
-                            } label: {
-                                Image(systemName: "star.circle")
-                                    .resizable()
-                                    .foregroundStyle(.red)
-                                    .frame(width: 24, height: 24)
-                                    .background(.white)
-                                    .clipShape(.circle)
+        Group {
+            if viewModel.isUnlocked {
+                ZStack(alignment: .bottomTrailing) {
+                    MapReader { proxy in
+                        Map(initialPosition: startPosition) {
+                            ForEach(viewModel.locations) { location in
+                                Annotation(
+                                    location.name,
+                                    coordinate: location.coordinate
+                                ) {
+                                    Button {
+                                        viewModel.selectedPlace = location
+                                    } label: {
+                                        Image(systemName: "star.circle")
+                                            .resizable()
+                                            .foregroundStyle(.red)
+                                            .frame(width: 24, height: 24)
+                                            .background(.white)
+                                            .clipShape(.circle)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
                             }
-                            .buttonStyle(.plain)
+                        }
+                        .mapStyle(mapStyle)
+                        .sheet(item: $viewModel.selectedPlace) { place in
+                            EditView(location: place) { newLocation in
+                                viewModel.update(location: newLocation)
+                            }
+                        }
+                        .onTapGesture { position in
+                            if let coordinate = proxy.convert(
+                                position,
+                                from: .local
+                            ) {
+                                viewModel.addLocation(at: coordinate)
+                            }
                         }
                     }
-                }
-                .sheet(item: $viewModel.selectedPlace) { place in
-                    EditView(location: place) { newLocation in
-                        viewModel.update(location: newLocation)
+                    Button {
+                        isHybridMode.toggle()
+                    } label: {
+                        Image(
+                            systemName: isHybridMode ? "map" : "globe.americas.fill"
+                        )
+                        .padding()
+                        .background(.ultraThinMaterial)
+                        .clipShape(Circle())
+                        .shadow(radius: 3)
                     }
+                    .padding()
+
                 }
-                .onTapGesture { position in
-                    if let coordinate = proxy.convert(position, from: .local) {
-                        viewModel.addLocation(at: coordinate)
-                    }
-                }
+            } else {
+                Button("Unlock Places", action: viewModel.authenticate)
+                    .padding()
+                    .background(.blue)
+                    .foregroundStyle(.white)
+                    .clipShape(.capsule)
             }
-        } else {
-            Button("Unlock Places", action: viewModel.authenticate)
-                .padding()
-                .background(.blue)
-                .foregroundStyle(.white)
-                .clipShape(.capsule)        }
+        }
+        .alert("Authentication Error", isPresented: $viewModel.showingAuthenticationError) {
+            Button("OK") { }
+        } message: {
+            Text(viewModel.authenticationErrorMessage)
+        }
     }
 }
 

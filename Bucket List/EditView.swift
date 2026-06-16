@@ -8,7 +8,7 @@
 import SwiftUI
 
 struct EditView: View {
-    
+
     @State private var viewModel: ViewModel
 
     @Environment(\.dismiss) var dismiss
@@ -18,7 +18,9 @@ struct EditView: View {
     }
 
     init(location: Location, onSave: @escaping (Location) -> Void) {
-        _viewModel = State(initialValue: ViewModel(location: location, onSave: onSave))
+        _viewModel = State(
+            initialValue: ViewModel(location: location, onSave: onSave)
+        )
     }
 
     var body: some View {
@@ -96,8 +98,14 @@ struct EditView: View {
             Divider()
 
             HStack(spacing: 12) {
-                coordinateLabel(title: "Latitude", value: viewModel.location.latitude)
-                coordinateLabel(title: "Longitude", value: viewModel.location.longitude)
+                coordinateLabel(
+                    title: "Latitude",
+                    value: viewModel.location.latitude
+                )
+                coordinateLabel(
+                    title: "Longitude",
+                    value: viewModel.location.longitude
+                )
             }
         }
         .padding(18)
@@ -217,7 +225,6 @@ struct EditView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    
 }
 
 private struct NearbyPlaceRow: View {

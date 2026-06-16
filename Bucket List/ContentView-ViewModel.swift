@@ -19,6 +19,9 @@ extension ContentView {
         var selectedPlace: Location?
         let savePath = "SavedPlaces"
         var isUnlocked = false
+        var authenticationErrorMessage = ""
+        var showingAuthenticationError = false
+
         init() {
             do {
                 locations = try FileManager.default.load(savePath)
@@ -60,16 +63,22 @@ extension ContentView {
                 let reason = "Please authenticate yourself to unlock your places."
 
                 context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: reason) { success, authenticationError in
-
-                    if success {
-                        self.isUnlocked = true
-                    } else {
-                        // error
+                    Task { @MainActor in
+                        if success {
+                            self.isUnlocked = true
+                        } else {
+                            self.showAuthenticationError(authenticationError)
+                        }
                     }
                 }
             } else {
-                // no biometrics
+                showAuthenticationError(error)
             }
+        }
+
+        private func showAuthenticationError(_ error: Error?) {
+            authenticationErrorMessage = error?.localizedDescription ?? "Unable to authenticate with biometrics."
+            showingAuthenticationError = true
         }
     }
 }
