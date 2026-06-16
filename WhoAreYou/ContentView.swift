@@ -8,14 +8,15 @@
 import SwiftUI
 import SwiftData
 import PhotosUI
+import MapKit
 
 struct ContentView: View {
     @Environment(\.modelContext) private var modelContext
     @Query(sort: [SortDescriptor(\User.firstname), SortDescriptor(\User.lastname)]) private var users: [User]
 
     @State private var selectedPhotoItem: PhotosPickerItem?
-    @State private var pendingPhotoData: Data?
-    @State private var isShowingNamePrompt = false
+    @State private var pendingPhoto: PendingPhoto?
+    @State private var locationFetcher = LocationFetcher()
 
     var body: some View {
         NavigationStack {
@@ -50,12 +51,13 @@ struct ContentView: View {
                     await importPhoto(from: newPhotoItem)
                 }
             }
-            .sheet(isPresented: $isShowingNamePrompt) {
-                if let pendingPhotoData {
-                    NewUserNameView(photoData: pendingPhotoData) { firstname, lastname in
-                        saveUser(firstname: firstname, lastname: lastname, photoData: pendingPhotoData)
-                    }
+            .sheet(item: $pendingPhoto, onDismiss: clearPendingPhotoSelection) { pendingPhoto in
+                NewUserNameView(photoData: pendingPhoto.data) { firstname, lastname in
+                    saveUser(firstname: firstname, lastname: lastname, photoData: pendingPhoto.data)
                 }
+            }
+            .onAppear {
+                locationFetcher.start()
             }
         }
     }
@@ -66,18 +68,32 @@ struct ContentView: View {
             return
         }
 
-        pendingPhotoData = photoData
-        isShowingNamePrompt = true
+        pendingPhoto = PendingPhoto(data: photoData)
     }
 
     private func saveUser(firstname: String, lastname: String, photoData: Data) {
-        let user = User(firstname: firstname, lastname: lastname, photo: photoData)
+        let coordinate = locationFetcher.lastKnownLocation
+        let user = User(
+            firstname: firstname,
+            lastname: lastname,
+            photo: photoData,
+            latitude: coordinate?.latitude,
+            longitude: coordinate?.longitude
+        )
         modelContext.insert(user)
 
-        pendingPhotoData = nil
-        selectedPhotoItem = nil
-        isShowingNamePrompt = false
+        clearPendingPhotoSelection()
     }
+
+    private func clearPendingPhotoSelection() {
+        pendingPhoto = nil
+        selectedPhotoItem = nil
+    }
+}
+
+private struct PendingPhoto: Identifiable {
+    let id = UUID()
+    let data: Data
 }
 
 private struct NewUserNameView: View {
@@ -168,6 +184,12 @@ private struct UserDetailView: View {
                 .font(.title2)
                 .fontWeight(.semibold)
                 .multilineTextAlignment(.center)
+
+            if let coordinate {
+                PhotoLocationMapView(coordinate: coordinate)
+                    .frame(height: 240)
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .padding(.top, 48)
@@ -180,6 +202,31 @@ private struct UserDetailView: View {
         [user.firstname, user.lastname]
             .filter { !$0.isEmpty }
             .joined(separator: " ")
+    }
+
+    private var coordinate: CLLocationCoordinate2D? {
+        guard let latitude = user.latitude, let longitude = user.longitude else { return nil }
+        return CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+    }
+}
+
+private struct PhotoLocationMapView: View {
+    let coordinate: CLLocationCoordinate2D
+
+    private var position: MapCameraPosition {
+        .region(
+            MKCoordinateRegion(
+                center: coordinate,
+                span: MKCoordinateSpan(latitudeDelta: 0.01, longitudeDelta: 0.01)
+            )
+        )
+    }
+
+    var body: some View {
+        Map(initialPosition: position) {
+            Marker("Added here", coordinate: coordinate)
+        }
+        .mapStyle(.standard(elevation: .realistic))
     }
 }
 
