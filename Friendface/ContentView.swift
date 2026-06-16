@@ -5,11 +5,15 @@
 //  Created by Anmol Rastogi on 01/05/26.
 //
 
+import SwiftData
 import SwiftUI
 
 struct ContentView: View {
-    @State private var users: [User] = []
+
+    @Query(sort: \User.name) var users: [User] = []
+    @Environment(\.modelContext) var modelContext
     @State private var showActiveOnly = false
+
     var filteredUsers: [User] {
         if showActiveOnly {
             return users.filter { $0.isActive }
@@ -56,7 +60,9 @@ struct ContentView: View {
                     ContentUnavailableView {
                         Label("User Not Found", systemImage: "person.slash")
                     } description: {
-                        Text("Connection details for \(friend.name) are unavailable.")
+                        Text(
+                            "Connection details for \(friend.name) are unavailable."
+                        )
                     }
                 }
             }
@@ -71,6 +77,9 @@ struct ContentView: View {
 
     func loadData() async {
         // 1. Create the URL
+
+        guard users.isEmpty else { return }
+
         guard
             let url = URL(
                 string:
@@ -89,7 +98,11 @@ struct ContentView: View {
             let decoder = JSONDecoder()
             decoder.dateDecodingStrategy = .iso8601  // Handles "2015-11-10T01:47:18-00:00"
 
-            users = try decoder.decode([User].self, from: data)
+            let decodedUsers = try decoder.decode([User].self, from: data)
+
+            for user in decodedUsers {
+                modelContext.insert(user)
+            }
 
             // 4. Update your UI (Example: self.users = users)
             print("Successfully decoded \(users.count) users.")
@@ -101,5 +114,31 @@ struct ContentView: View {
 }
 
 #Preview {
-    ContentView()
+    let config = ModelConfiguration(isStoredInMemoryOnly: true)
+    let container = try! ModelContainer(for: User.self, configurations: config)
+    
+    // 1. Create the friend objects
+    let friend1 = Friend(id: "2", name: "Taylor Swift")
+    let friend2 = Friend(id: "3", name: "Paul Hudson")
+    
+    // 2. Create the user with those friends
+    let user = User(
+        id: "1",
+        isActive: true,
+        name: "Anmol",
+        age: 25,
+        company: "Apple",
+        email: "anmol@example.com",
+        address: "123 Swift Lane",
+        about: "Learning SwiftUI on Day 61!",
+        registered: .now,
+        tags: ["Swift", "iOS"],
+        friends: [friend1, friend2] // Add them here
+    )
+    
+    // 3. Insert the user (SwiftData will handle the friends automatically)
+    container.mainContext.insert(user)
+
+    return ContentView()
+        .modelContainer(container)
 }

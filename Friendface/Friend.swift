@@ -1,10 +1,10 @@
 import Foundation
 import SwiftData
 
-//@Model
-struct Friend : Codable, Identifiable, Hashable {
-	let id : String
-	let name : String
+@Model
+class Friend : Codable, Identifiable, Hashable {
+	var id : String
+	var name : String
 
 	enum CodingKeys: String, CodingKey {
 		case id
@@ -16,7 +16,7 @@ struct Friend : Codable, Identifiable, Hashable {
 		self.name = name
 	}
 
-	init(from decoder: Decoder) throws {
+	required convenience init(from decoder: Decoder) throws {
 		let container = try decoder.container(keyedBy: CodingKeys.self)
 
 		self.init(
@@ -24,4 +24,10 @@ struct Friend : Codable, Identifiable, Hashable {
 			name: try container.decodeIfPresent(String.self, forKey: .name) ?? ""
 		)
 	}
+    
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(name, forKey: .name)
+    }
 }
